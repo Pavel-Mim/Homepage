@@ -11,6 +11,9 @@ const cheerio = require('cheerio');
 
     const $ = cheerio.load(html);
     const table = $('#dewisTable');
+    if (table.find('tr').length < 2) {
+      throw new Error('Keine DWZ-Tabelle gefunden (Seite von schachbund.de hat sich evtl. geändert)');
+    }
 
     const removeCols = [1, 2, 4]; // remove unwanted columns
     table.find('tr').each((i, row) => {
@@ -76,10 +79,11 @@ const cheerio = require('cheerio');
 </html>
 `;
 
-    fs.writeFileSync('dwz-liste-table.html', outputHTML);
+    fs.writeFileSync(require('path').join(__dirname, 'dwz-liste-table.html'), outputHTML);
     console.log('DWZ static page generated: dwz-liste-table.html');
 
   } catch (err) {
     console.error('Error generating DWZ page:', err);
+    process.exit(1);
   }
 })();
