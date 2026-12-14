@@ -1,5 +1,7 @@
-# Aktualisiert jeden Montag früh die DWZ-Liste (schachbund.de) und die
-# Spieltermine (nsv-online.de) und committet die Änderungen ins Repository.
+# Aktualisiert jeden Montag früh die Spieltermine (nsv-online.de) und die
+# DWZ-Liste (JSON-Schnittstelle des DSB) und committet die Änderungen.
+# Die DWZ-Liste wird nur aktualisiert, wenn unter Settings > Secrets and
+# variables > Actions ein Secret DSB_API_TOKEN angelegt ist.
 # Kann unter "Actions" > "Wöchentliches Update" > "Run workflow" auch von
 # Hand gestartet werden.
 
@@ -27,7 +29,14 @@ jobs:
           node-version: 22
 
       - name: DWZ-Liste aktualisieren
-        run: node generate-dwz-liste.js
+        env:
+          DSB_API_TOKEN: ${{ secrets.DSB_API_TOKEN }}
+        run: |
+          if [ -z "$DSB_API_TOKEN" ]; then
+            echo "Kein DSB_API_TOKEN hinterlegt, DWZ-Liste wird übersprungen."
+          else
+            node generate-dwz-liste.js
+          fi
 
       - name: Spieltermine aktualisieren
         run: node termine-aktualisieren.js

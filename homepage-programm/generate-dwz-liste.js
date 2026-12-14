@@ -4,20 +4,30 @@
 // https://www.schachbund.de/dwz-vereine/70353.html
 // (Der alte DeWIS-Export wurde 2026 mit dem neuen Wertungsportal abgeschaltet.)
 //
-// Benutzung (im Ordner homepage-programm, braucht Node.js 18 oder neuer,
-// keine weiteren Pakete):
+// Zwei Wege (beide brauchen Node.js 18 oder neuer, keine weiteren Pakete):
 //
-//     node generate-dwz-liste.js
+// A) Automatisch über die offizielle JSON-Schnittstelle des DSB.
+//    Dafür einmal einen kostenlosen Schlüssel beantragen:
+//    https://www.schachbund.de/wertungsportal-api.html (Vereinskennziffer 70353)
+//    Dann:
 //
-// Zum Testen mit einer gespeicherten Seite:
+//        DSB_API_TOKEN=dein-schluessel node generate-dwz-liste.js
 //
-//     node generate-dwz-liste.js gespeicherte-seite.html
+//    Der Schlüssel ist wie ein Passwort: nie in eine Datei im Repository
+//    schreiben. Für das wöchentliche GitHub-Update kommt er als "Secret"
+//    DSB_API_TOKEN in die Repository-Einstellungen.
+//
+// B) Von Hand: die Seite oben im Browser öffnen, speichern (Strg+S,
+//    "Nur HTML") und die Datei übergeben:
+//
+//        node generate-dwz-liste.js ~/Downloads/dwz-seite.html
 
 const fs = require("fs");
 const path = require("path");
 
 const ZPS = "70353"; // Vereinsnummer KSV Rochade Göttingen
 const QUELLE = `https://www.schachbund.de/dwz-vereine/${ZPS}.html`;
+const API = "https://www.schachbund.de/wertungsportal-api/vereinsliste";
 const ZIEL = path.join(__dirname, "dwz-liste-table.html");
 
 function html(text) {
@@ -86,6 +96,53 @@ function spielerLesen(seite) {
     throw new Error(`Keine Spielertabelle gefunden (${tabellen.length} Tabelle(n) auf der Seite). ${hinweis}`);
 }
 
+// Liest die Antwort der JSON-Schnittstelle. Die Feldnamen sind nicht
+// öffentlich dokumentiert, deshalb werden übliche Varianten erkannt.
+function spielerAusJson(daten) {
+    const liste = (function finde(x) {
+        if (Array.isArray(x) && x.length && typeof x[0] === "object") return x;
+        if (x && typeof x === "object") {
+            for (const v of Object.values(x)) {
+                const r = finde(v);
+                if (r) return r;
+            }
+        }
+        return null;
+    })(daten);
+    if (!liste) throw new Error("Keine Spielerliste in der Antwort gefunden: " + JSON.stringify(daten).slice(0, 300));
+
+    const feld = (o, namen) => {
+        for (const n of namen) {
+            const k = Object.keys(o).find((key) => key.toLowerCase() === n);
+            if (k !== undefined && o[k] !== null && o[k] !== "") return o[k];
+        }
+        return undefined;
+    };
+
+    const spieler = liste.map((o) => {
+        let nach = feld(o, ["nachname", "lastname", "surname", "familyname"]);
+        let vor = feld(o, ["vorname", "firstname", "givenname"]);
+        if (nach === undefined) {
+            const voll = String(feld(o, ["name", "spielername", "fullname"]) || "");
+            [nach, vor] = voll.includes(",") ? voll.split(",").map((x) => x.trim()) : [voll, ""];
+        }
+        const titel = String(feld(o, ["fidetitel", "fidetitle", "titel", "title"]) || "").trim();
+        const dwz = parseInt(String(feld(o, ["dwz", "rating", "dwzwert"]) || "").split("-")[0], 10);
+        const elo = parseInt(feld(o, ["elo", "fideelo", "fiderating"]), 10);
+        const name = `${vor || ""} ${nach || ""}`.trim();
+        return {
+            name: titel ? `${titel} ${name}` : name,
+            nachname: String(nach || ""),
+            dwz: dwz > 0 ? dwz : null,
+            elo: elo > 0 ? elo : null,
+        };
+    });
+    if (!spieler.some((s) => s.name) || !spieler.some((s) => s.dwz)) {
+        throw new Error("Unbekanntes Antwortformat, Felder: " + Object.keys(liste[0]).join(", "));
+    }
+    return spieler;
+}
+
 function tabelle(spieler) {
     // Höchste DWZ zuerst, Spieler ohne DWZ ans Ende (alphabetisch)
     spieler.sort((a, b) => {
@@ -142,15 +199,24 @@ ${zeilen}
 
 (async () => {
     try {
-        let seite;
+        let spieler;
         if (process.argv[2]) {
-            seite = fs.readFileSync(process.argv[2], "utf8");
+            const seite = fs.readFileSync(process.argv[2], "utf8");
+            if (/document\.cookie\s*=\s*"dwzc=/.test(seite)) {
+                throw new Error("Das ist nur die Prüfseite von schachbund.de, nicht die DWZ-Liste. " +
+                    "Bitte die Seite im Browser öffnen und dort speichern.");
+            }
+            spieler = spielerLesen(seite);
+        } else if (process.env.DSB_API_TOKEN) {
+            const url = `${API}?token=${encodeURIComponent(process.env.DSB_API_TOKEN)}&vkz=${ZPS}`;
+            const antwort = await fetch(url);
+            if (!antwort.ok) throw new Error(`DSB-Schnittstelle antwortet mit ${antwort.status}`);
+            spieler = spielerAusJson(await antwort.json());
         } else {
-            const antwort = await fetch(QUELLE, { headers: { "User-Agent": "Mozilla/5.0 (DWZ-Liste Vereinshomepage)" } });
-            if (!antwort.ok) throw new Error(`schachbund.de antwortet mit ${antwort.status} für ${QUELLE}`);
-            seite = await antwort.text();
+            throw new Error("Kein Schlüssel und keine Datei angegeben. " +
+                "Entweder DSB_API_TOKEN setzen oder eine im Browser gespeicherte Seite übergeben " +
+                "(siehe Anleitung oben in generate-dwz-liste.js).");
         }
-        const spieler = spielerLesen(seite);
         if (spieler.length < 5) {
             throw new Error(`Nur ${spieler.length} Spieler erhalten, das sieht falsch aus. Liste bleibt unverändert.`);
         }
