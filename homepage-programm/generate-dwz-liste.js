@@ -1,19 +1,22 @@
 // Erzeugt dwz-liste-table.html mit der aktuellen DWZ-Liste unseres Vereins.
 //
-// Die Daten kommen aus dem offiziellen Export des Deutschen Schachbunds
-// (DeWIS), also aus derselben Quelle wie die Seite
+// Die Daten kommen von der öffentlichen Vereinsseite des Deutschen Schachbunds:
 // https://www.schachbund.de/dwz-vereine/70353.html
+// (Der alte DeWIS-Export wurde 2026 mit dem neuen Wertungsportal abgeschaltet.)
 //
 // Benutzung (im Ordner homepage-programm, braucht Node.js 18 oder neuer,
 // keine weiteren Pakete):
 //
 //     node generate-dwz-liste.js
+//
+// Zum Testen mit einer gespeicherten Seite:
+//
+//     node generate-dwz-liste.js gespeicherte-seite.html
 
 const fs = require("fs");
 const path = require("path");
 
 const ZPS = "70353"; // Vereinsnummer KSV Rochade Göttingen
-const EXPORT = `https://www.schachbund.de/php/dewis/verein.php?zps=${ZPS}&format=csv`;
 const QUELLE = `https://www.schachbund.de/dwz-vereine/${ZPS}.html`;
 const ZIEL = path.join(__dirname, "dwz-liste-table.html");
 
@@ -24,40 +27,63 @@ function html(text) {
         .replace(/>/g, "&gt;");
 }
 
-// Der Export ist meist UTF-8, ältere Antworten waren Latin-1. Beides abfangen.
-function dekodieren(bytes) {
-    const utf8 = new TextDecoder("utf-8").decode(bytes);
-    return utf8.includes("�") ? new TextDecoder("latin1").decode(bytes) : utf8;
+function textAus(zelle) {
+    return zelle
+        .replace(/<br\s*\/?>/gi, " ")
+        .replace(/<[^>]*>/g, "")
+        .replace(/&nbsp;/g, " ")
+        .replace(/&amp;/g, "&")
+        .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n))
+        .replace(/&([a-z]+);/gi, (m, n) => ({ auml: "ä", ouml: "ö", uuml: "ü", Auml: "Ä", Ouml: "Ö", Uuml: "Ü", szlig: "ß", eacute: "é" }[n] || m))
+        .replace(/\s+/g, " ")
+        .trim();
 }
 
-// Format: id|nachname|vorname|titel|verein|mglnr|status|dwz|dwzindex|turniercode|turnierende|fideid|fideelo|fidetitel
-function spielerLesen(text) {
-    const zeilen = text.split(/\r?\n/).filter((z) => z.trim() !== "");
-    if (zeilen.length === 0 || zeilen[0].startsWith("Fehler")) {
-        throw new Error("DeWIS meldet: " + (zeilen[0] || "leere Antwort"));
-    }
-    const kopf = zeilen[0].split("|");
-    const spalte = (name) => {
-        const i = kopf.indexOf(name);
-        if (i === -1) throw new Error(`Spalte "${name}" fehlt im DeWIS-Export (Kopfzeile: ${zeilen[0]})`);
-        return i;
-    };
-    const iNach = spalte("nachname"), iVor = spalte("vorname"), iDwz = spalte("dwz");
-    const iElo = spalte("fideelo"), iTitel = spalte("fidetitel");
+function zellen(zeile) {
+    return [...zeile.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((m) => textAus(m[1]));
+}
 
-    return zeilen.slice(1).map((z) => {
-        const f = z.split("|");
-        const dwz = parseInt(f[iDwz], 10);
-        const elo = parseInt(f[iElo], 10);
-        const titel = (f[iTitel] || "").trim();
-        const name = `${(f[iVor] || "").trim()} ${(f[iNach] || "").trim()}`.trim();
-        return {
-            name: titel ? `${titel} ${name}` : name,
-            nachname: (f[iNach] || "").trim(),
-            dwz: dwz > 0 ? dwz : null,
-            elo: elo > 0 ? elo : null,
-        };
-    });
+// Sucht auf der Seite die Tabelle mit der Spalte "DWZ" und liest die Spieler.
+// Die Spalten werden über ihre Überschrift erkannt, nicht über ihre Position,
+// damit kleine Umbauten der Seite das Skript nicht gleich kaputt machen.
+function spielerLesen(seite) {
+    const tabellen = [...seite.matchAll(/<table\b[\s\S]*?<\/table>/gi)].map((m) => m[0]);
+    for (const t of tabellen) {
+        const zeilen = [...t.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)].map((m) => zellen(m[0]));
+        const kopfIndex = zeilen.findIndex((z) => z.some((c) => /^DWZ\b/i.test(c)));
+        if (kopfIndex === -1) continue;
+        const kopf = zeilen[kopfIndex];
+        const finde = (re) => kopf.findIndex((c) => re.test(c));
+        const iName = finde(/name|spieler|mitglied/i);
+        const iDwz = finde(/^DWZ\b/i);
+        const iElo = finde(/elo/i);
+        const iTitel = finde(/titel/i);
+        if (iName === -1) continue;
+
+        return zeilen.slice(kopfIndex + 1)
+            .filter((z) => z.length > iName && z[iName])
+            .map((z) => {
+                let name = z[iName];
+                // "Nachname,Vorname" -> "Vorname Nachname"
+                if (name.includes(",")) {
+                    const [nach, vor] = name.split(",").map((x) => x.trim());
+                    name = `${vor} ${nach}`.trim();
+                }
+                const titel = iTitel !== -1 ? (z[iTitel] || "").trim() : "";
+                const dwz = parseInt((z[iDwz] || "").split("-")[0], 10);
+                const elo = iElo !== -1 ? parseInt(z[iElo], 10) : NaN;
+                return {
+                    name: titel && !name.startsWith(titel + " ") ? `${titel} ${name}` : name,
+                    nachname: name.split(" ").slice(-1)[0],
+                    dwz: dwz > 0 ? dwz : null,
+                    elo: elo > 0 ? elo : null,
+                };
+            });
+    }
+    const hinweis = /DWZ/i.test(seite)
+        ? "Die Seite enthält zwar \"DWZ\", aber keine passende Tabelle. Vielleicht wird die Liste per JavaScript nachgeladen."
+        : "Auf der Seite steht nirgends \"DWZ\".";
+    throw new Error(`Keine Spielertabelle gefunden (${tabellen.length} Tabelle(n) auf der Seite). ${hinweis}`);
 }
 
 function tabelle(spieler) {
@@ -116,10 +142,15 @@ ${zeilen}
 
 (async () => {
     try {
-        const url = process.argv[2] || EXPORT; // zweites Argument nur zum Testen
-        const antwort = await fetch(url);
-        if (!antwort.ok) throw new Error(`schachbund.de antwortet mit ${antwort.status}`);
-        const spieler = spielerLesen(dekodieren(new Uint8Array(await antwort.arrayBuffer())));
+        let seite;
+        if (process.argv[2]) {
+            seite = fs.readFileSync(process.argv[2], "utf8");
+        } else {
+            const antwort = await fetch(QUELLE, { headers: { "User-Agent": "Mozilla/5.0 (DWZ-Liste Vereinshomepage)" } });
+            if (!antwort.ok) throw new Error(`schachbund.de antwortet mit ${antwort.status} für ${QUELLE}`);
+            seite = await antwort.text();
+        }
+        const spieler = spielerLesen(seite);
         if (spieler.length < 5) {
             throw new Error(`Nur ${spieler.length} Spieler erhalten, das sieht falsch aus. Liste bleibt unverändert.`);
         }
