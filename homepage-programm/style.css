@@ -929,3 +929,90 @@ a:hover {
 .map-consent-button:focus-visible {
     background: #8f0606;
 }
+
+/* ------------------------
+   Handy & Tablet
+   Die Desktop-Größen hängen an der Fensterbreite (vw).
+   Auf schmalen Bildschirmen werden sie hier durch feste, gut lesbare
+   Größen ersetzt.
+------------------------ */
+@media (max-width: 768px) {
+    html, body {
+        font-size: 16px;
+    }
+
+    .top-bar {
+        font-size: 14px;
+        width: 100%;
+        padding: 0.5em 1em;
+        border-radius: 0 0 12px 12px;
+        justify-content: center;
+    }
+
+    .card-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.4em;
+    }
+
+    .card-nav .card {
+        width: auto;
+        border-radius: 8px;
+    }
+
+    .content-section {
+        padding: 1em 0.75em;
+    }
+
+    .Hauptteil {
+        flex-direction: column;
+        max-width: 100%;
+        gap: 1.5em;
+    }
+
+    .Hauptteil .content,
+    .Hauptteil #sidebar {
+        max-width: 100%;
+        width: 100%;
+        border-radius: 12px;
+    }
+
+    .home-subtitle {
+        max-width: 100%;
+        line-height: 1.8;
+    }
+
+    .Termin.single-event::before,
+    .Termin.team-event::before {
+        width: 32px;
+        height: 32px;
+    }
+
+    .esv-icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .ksv-icon {
+        width: 28px;
+        height: 28px;
+    }
+
+    .content dl {
+        grid-template-columns: 1fr;
+        row-gap: 0.3rem;
+    }
+
+    .content table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    .content img,
+    .content iframe {
+        max-width: 100%;
+        height: auto;
+    }
+}
