@@ -24,6 +24,7 @@ const MANNSCHAFTEN = [
         // So erscheint unsere Mannschaft auf der Seite (nsv-online kürzt den Namen ab)
         name: "KSV Rochade Göttingen",
     },
+<<<<<<< HEAD
     // {
     //     abschnitt: "Verbandsliga Ost",
     //     link: "https://nsv-online.de/ligen/.../m/.../",
@@ -34,6 +35,18 @@ const MANNSCHAFTEN = [
     //     link: "https://nsv-online.de/ligen/.../m/.../",
     //     name: "Union Plesse Göttingen 2",
     // },
+=======
+    {
+        abschnitt: "Verbandsliga Ost",
+        link: "https://nsv-online.de/ligen/nsv-2627/m/8777/",
+        name: "Union Plesse Göttingen 1",
+    },
+    {
+        abschnitt: "Bezirksklasse Südniedersachsen",
+        link: "https://nsv-online.de/ligen/bezirk3-2627/m/8995/",
+        name: "Union Plesse Göttingen 2",
+    },
+>>>>>>> 2b654721f8eb4e50914571ca43199cc4f874652f
 ];
 
 const SEITE = path.join(__dirname, "naechste-termine.html");
