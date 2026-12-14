@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta charset="utf-8">
     <title>KSV Rochade Göttingen</title>
 
@@ -54,14 +55,15 @@
                         </p>
                     </div>
 
-                    <div style="max-width:100%;overflow:hidden;border:1px solid #ccc;border-radius:4px;">
-                    <iframe
-                        src="https://www.google.com/maps?q=51.5321959,9.9454477&z=16&output=embed"
-                        width="100%"
-                        height="400"
-                        style="border:0"
-                        loading="lazy">
-                    </iframe>
+                    <div class="map-consent" id="map-consent">
+                        <p>
+                            Beim Laden der Karte werden Daten (u.&nbsp;a. Ihre IP-Adresse) an Google übertragen.
+                            Mehr dazu in der <a href="datenschutzerklaerung.html#google-maps">Datenschutzerklärung</a>.
+                        </p>
+                        <button type="button" class="map-consent-button" id="map-consent-button">Karte laden</button>
+                        <p>
+                            <a href="https://www.google.com/maps?q=51.5321959,9.9454477" target="_blank" rel="noopener">In Google Maps öffnen</a>
+                        </p>
                     </div>
                 </section>
 
@@ -75,6 +77,16 @@
 
     <!-- Footer -->
     <div id="footer"></div>
+
+    <script>
+        document.getElementById("map-consent-button").addEventListener("click", function () {
+            const box = document.getElementById("map-consent");
+            box.innerHTML = '<iframe title="Karte: Hainberg-Gymnasium Göttingen" ' +
+                'src="https://www.google.com/maps?q=51.5321959,9.9454477&z=16&output=embed" ' +
+                'width="100%" height="400" style="border:0" loading="lazy"></iframe>';
+            box.classList.add("map-loaded");
+        });
+    </script>
 
     <script src="layout/layout.js"></script>
 

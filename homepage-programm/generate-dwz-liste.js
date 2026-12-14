@@ -59,7 +59,7 @@ const cheerio = require('cheerio');
 <head>
 <meta charset="utf-8">
 <title>DWZ Tabelle</title>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+<link href="fonts/montserrat.css" rel="stylesheet">
 <style>
   table.dwz { width: 100%; font-family: 'Montserrat', sans-serif; border-collapse: collapse; }
   table.dwz th, table.dwz td { padding: 0.4em 0.6em; border: 1px solid #ddd; }
