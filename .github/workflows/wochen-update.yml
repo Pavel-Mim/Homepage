@@ -26,9 +26,6 @@ jobs:
         with:
           node-version: 22
 
-      - name: Pakete für die DWZ-Liste installieren
-        run: npm install --no-save --no-package-lock axios cheerio
-
       - name: DWZ-Liste aktualisieren
         run: node generate-dwz-liste.js
 
